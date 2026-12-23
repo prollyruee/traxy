@@ -150,7 +150,10 @@ window.NightBusRouting = (function () {
         return { ...cacheMap[cacheKey], fromCache: true, source: 'CACHE_OFFLINE' };
       }
       const active = getActiveCachedRoute();
-      if (active && active.destId === destStop.id) {
+      // A simulated ride must not reuse a route that began somewhere else
+      const sameStart = !origId || (active &&
+        window.NightBusGeo.haversineKm(origLat, origLng, active.coords[0][0], active.coords[0][1]) < 2);
+      if (active && active.destId === destStop.id && sameStart) {
         return { ...active, fromCache: true, source: 'CACHE_OFFLINE' };
       }
       const fallback = buildFallbackRoute(origLat, origLng, destStop, origId);

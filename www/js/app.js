@@ -2,6 +2,7 @@
 (function () {
   const RADIUS_KEY = 'traxy_radius_km_v1';
   const SIM_ORIGIN_KEY = 'traxy_sim_origin_v1';
+  const SIM_PLACE_KEY = 'traxy_sim_place_v1';
   const SETTINGS_KEY = 'traxy_settings_v1';
 
   function loadSettings() {
@@ -258,12 +259,75 @@
     });
 
     el.simOriginSelect.innerHTML = '';
-    stops.forEach((stop) => {
+    getSimOrigins().forEach((stop) => {
       const opt = document.createElement('option');
       opt.value = stop.id;
       opt.textContent = stop.name;
       if (stop.id === state.simOriginId) opt.selected = true;
       el.simOriginSelect.appendChild(opt);
+    });
+  }
+
+  /* ---------------- Sim start search ---------------- */
+  function getSimOrigins() {
+    const stops = window.NightBusStops.getAllStops();
+    try {
+      const place = JSON.parse(localStorage.getItem(SIM_PLACE_KEY));
+      if (place) return [...stops, place];
+    } catch (_) {}
+    return stops;
+  }
+
+  function setSimOriginPlace(place) {
+    // id includes the coordinates so a cached route for another start is never reused
+    const origin = { ...place, id: `sim-${place.lat.toFixed(5)},${place.lng.toFixed(5)}` };
+    localStorage.setItem(SIM_PLACE_KEY, JSON.stringify(origin));
+    setSimOrigin(origin.id);
+    renderStops();
+  }
+
+  function setSimOrigin(id) {
+    if (state.simMode && state.tracking) stopTracking();
+    state.simOriginId = id;
+    localStorage.setItem(SIM_ORIGIN_KEY, id);
+    preloadRouteForSelectedStop(false);
+  }
+
+  async function runSimSearch() {
+    const input = document.getElementById('simSearchInput');
+    const status = document.getElementById('simSearchStatus');
+    const list = document.getElementById('simSearchResults');
+    const q = input.value.trim();
+    if (q.length < 2) return;
+
+    status.textContent = 'SEARCHING...';
+    status.classList.remove('hidden');
+    list.classList.add('hidden');
+    list.innerHTML = '';
+
+    const results = await window.TraxySearch.searchPlaces(q);
+    if (!results.length) {
+      status.textContent = 'NO MATCHES FOUND';
+      return;
+    }
+    status.classList.add('hidden');
+    list.classList.remove('hidden');
+
+    results.forEach((place) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'search-item';
+      const name = document.createElement('strong');
+      name.textContent = place.name;
+      const detail = document.createElement('span');
+      detail.textContent = place.corridor;
+      btn.append(name, detail);
+      btn.addEventListener('click', () => {
+        list.classList.add('hidden');
+        input.value = '';
+        setSimOriginPlace(place);
+      });
+      list.appendChild(btn);
     });
   }
 
@@ -370,7 +434,7 @@
   /* ---------------- Routing & Distance Evaluation ---------------- */
   async function getOriginCoordsForRoute() {
     if (state.simMode || !state.lastPos) {
-      const stops = window.NightBusStops.getAllStops();
+      const stops = getSimOrigins();
       const orig = stops.find((s) => s.id === state.simOriginId) || stops[0];
       if (orig.id === state.selectedStop.id) {
         const alt = stops.find((s) => s.id !== state.selectedStop.id) || orig;
@@ -765,10 +829,11 @@
     el.fitRouteBtn.addEventListener('click', () => window.NightBusMap.fitRoute());
     el.refreshRouteBtn.addEventListener('click', () => preloadRouteForSelectedStop(true));
 
-    el.simOriginSelect.addEventListener('change', (e) => {
-      state.simOriginId = e.target.value;
-      localStorage.setItem(SIM_ORIGIN_KEY, state.simOriginId);
-      preloadRouteForSelectedStop(false);
+    el.simOriginSelect.addEventListener('change', (e) => setSimOrigin(e.target.value));
+
+    document.getElementById('simSearchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runSimSearch();
     });
 
     el.toggleAddStopBtn.addEventListener('click', () => {
