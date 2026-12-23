@@ -99,7 +99,13 @@ window.NightBusStops = (function () {
     }
   }
 
+  function clearCustomStops() {
+    saveCustomStops([]);
+    if (getSelectedStopId().startsWith('custom-')) setSelectedStopId('bandarawela');
+  }
+
   return {
+    clearCustomStops,
     PRESET_STOPS,
     getAllStops,
     getSelectedStop,

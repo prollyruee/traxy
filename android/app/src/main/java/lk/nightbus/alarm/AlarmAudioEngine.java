@@ -14,7 +14,7 @@ import android.os.VibratorManager;
 /**
  * Native USAGE_ALARM buzzer + vibration engine for Traxy.
  * Supports 4 synthesized offline alarm profiles (retro, siren, chime, horn),
- * configurable volume (0.1..1.0), and vibration toggle.
+ * configurable volume (0.01..1.0), and vibration toggle.
  */
 public final class AlarmAudioEngine {
 
@@ -44,7 +44,7 @@ public final class AlarmAudioEngine {
         ringing = true;
 
         final String mode = soundType != null ? soundType : "retro";
-        final float clampedVol = Math.max(0.10f, Math.min(1.0f, volume));
+        final float clampedVol = Math.max(0.01f, Math.min(1.0f, volume));
 
         acquireWakeLock(context.getApplicationContext());
         if (vibrate) {

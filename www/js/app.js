@@ -293,6 +293,20 @@
     preloadRouteForSelectedStop(false);
   }
 
+  function clearHistory() {
+    if (state.tracking) {
+      alert('Stop the current trip first.');
+      return;
+    }
+    if (!confirm('Remove all searched and saved places? Preset stops stay.')) return;
+    window.NightBusStops.clearCustomStops();
+    localStorage.removeItem(SIM_PLACE_KEY);
+    state.selectedStop = window.NightBusStops.getSelectedStop();
+    renderStops();
+    syncDestinationUi();
+    setSimOrigin('colombo-2');
+  }
+
   async function runSimSearch() {
     const input = document.getElementById('simSearchInput');
     const status = document.getElementById('simSearchStatus');
@@ -835,6 +849,8 @@
       e.preventDefault();
       runSimSearch();
     });
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', clearHistory);
 
     el.toggleAddStopBtn.addEventListener('click', () => {
       el.addStopForm.classList.toggle('hidden');

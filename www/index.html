@@ -213,7 +213,10 @@
 
         <div class="stops-section-head">
           <span class="micro-label">SAVED &amp; PRESET LOCATIONS</span>
-          <button id="toggleAddStopBtn" class="btn-mini" type="button">+ COORDS</button>
+          <div>
+            <button id="clearHistoryBtn" class="btn-mini" type="button">CLEAR HISTORY</button>
+            <button id="toggleAddStopBtn" class="btn-mini" type="button">+ COORDS</button>
+          </div>
         </div>
 
         <!-- Sim Origin Picker -->
@@ -306,17 +309,17 @@
             id="volumeSlider"
             class="retro-slider"
             type="range"
-            min="10"
+            min="1"
             max="100"
-            step="5"
+            step="1"
             value="85"
             aria-label="Alarm volume percentage"
           />
           <div class="slider-ticks" aria-hidden="true">
-            <span>10%</span>
-            <span>35%</span>
-            <span>60%</span>
-            <span>85%</span>
+            <span>1%</span>
+            <span>25%</span>
+            <span>50%</span>
+            <span>75%</span>
             <span>100%</span>
           </div>
         </div>

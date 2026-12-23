@@ -7,7 +7,7 @@ window.NightBusAlarmAudio = (function () {
 
   let settings = {
     soundType: 'retro', // 'retro' | 'siren' | 'chime' | 'horn'
-    volumePct: 85,      // 10..100
+    volumePct: 85,      // 1..100
     vibrate: true
   };
 
@@ -15,7 +15,7 @@ window.NightBusAlarmAudio = (function () {
     if (!next) return;
     if (next.soundType) settings.soundType = next.soundType;
     if (typeof next.volumePct === 'number') {
-      settings.volumePct = Math.min(100, Math.max(10, next.volumePct));
+      settings.volumePct = Math.min(100, Math.max(1, next.volumePct));
     }
     if (typeof next.vibrate === 'boolean') settings.vibrate = next.vibrate;
   }
