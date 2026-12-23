@@ -1,0 +1,17 @@
+{
+  "appId": "lk.nightbus.alarm",
+  "appName": "Traxy",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "router.project-osrm.org",
+      "*.tile.openstreetmap.org"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#141413",
+    "allowMixedContent": false
+  }
+}

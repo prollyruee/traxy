@@ -1,0 +1,10 @@
+{
+  "name": "Traxy",
+  "short_name": "Traxy",
+  "description": "GPS wake-up alarm for car, bus, and train rides",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#141413",
+  "theme_color": "#FFB000",
+  "orientation": "portrait"
+}

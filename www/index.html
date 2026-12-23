@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141413" />
+  <title>TRAXY // GPS WAKE ALARM</title>
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Google Fonts: VT323 for LED readouts, Space Mono for UI labels -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Dot-Matrix Status Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span id="statusLed" class="led-dot" aria-hidden="true"></span>
+        <span class="brand-title">TRAXY // LK</span>
+      </div>
+      <div class="header-badges">
+        <span id="modeBadge" class="badge badge-idle">STANDBY</span>
+        <span id="routeBadge" class="badge badge-dim">NO ROUTE</span>
+        <button id="openSettingsBtn" class="btn-header-set" type="button" aria-label="Open Settings">SET</button>
+      </div>
+    </header>
+
+    <!-- Main Content Viewport (3 Tabs) -->
+    <main class="main-viewport">
+
+      <!-- TAB 1: TRIP -->
+      <section id="tab-trip" class="tab-panel active" aria-label="Trip Monitor">
+        <!-- Google-Maps-Style Current Location -> Drop Point Card -->
+        <div class="route-box">
+          <div class="route-row">
+            <span class="route-tag route-tag-from">NOW</span>
+            <div class="route-row-text">
+              <strong id="liveLocationTitle" class="route-title-cream">LOCKING GPS...</strong>
+              <span id="liveLocationCoords" class="route-sub">WAITING FOR SATELLITE FIX</span>
+            </div>
+          </div>
+          <div class="route-divider"></div>
+          <div class="route-row">
+            <span class="route-tag route-tag-to">DROP</span>
+            <button id="destSummaryBtn" class="route-pick-btn" type="button" title="Search or choose drop point">
+              <div class="route-row-text">
+                <strong id="destNameLabel" class="dest-name">BANDARAWELA</strong>
+                <span id="destCorridorLabel" class="route-sub">A4 / A16 HILL CORRIDOR</span>
+              </div>
+              <span class="change-pill">SEARCH &rsaquo;</span>
+            </button>
+            <button id="quickMapPinBtn" class="btn-mini btn-mini-amber" type="button" title="Drop pin on map">PIN</button>
+          </div>
+        </div>
+
+        <!-- Primary LED Distance & Real Speed Readout -->
+        <div id="ledPanel" class="led-panel">
+          <div class="led-panel-top">
+            <span id="distSourceLabel" class="micro-label">ROAD DIST REMAINING</span>
+            <span id="gpsFixLabel" class="micro-label">GPS: WAITING</span>
+          </div>
+
+          <div class="led-readout-row">
+            <span id="mainDistValue" class="led-digits">--.-</span>
+            <span class="led-unit">KM</span>
+          </div>
+
+          <!-- Dot-Matrix Progress Bar -->
+          <div class="dot-meter" aria-label="Approach progress">
+            <div id="dotMeterFill" class="dot-meter-fill" style="width: 0%;"></div>
+            <div id="dotMeterTriggerMark" class="dot-meter-mark" title="Wake trigger threshold"></div>
+          </div>
+
+          <!-- 3-Column Live Telemetry: Tracked Speed | Direct Haversine | Live ETA -->
+          <div class="telemetry-grid-3">
+            <div class="telemetry-cell">
+              <span id="speedSourceLabel" class="micro-label">LIVE SPEED</span>
+              <span id="liveSpeedValue" class="telemetry-val speed-highlight">00 KM/H</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="micro-label">DIRECT (AIR)</span>
+              <span id="haversineDistValue" class="telemetry-val">--.- KM</span>
+            </div>
+            <div class="telemetry-cell">
+              <span class="micro-label">ETA (AT SPEED)</span>
+              <span id="etaValue" class="telemetry-val">-- MIN</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wake Radius Slider Card -->
+        <div class="control-card">
+          <div class="control-card-head">
+            <span class="micro-label">WAKE-UP RADIUS</span>
+            <span class="radius-readout"><span id="radiusValueText">03.0</span> KM</span>
+          </div>
+          <div class="slider-wrap">
+            <input
+              id="radiusSlider"
+              class="retro-slider"
+              type="range"
+              min="0.5"
+              max="15"
+              step="0.5"
+              value="3.0"
+              aria-label="Wake-up radius in kilometers"
+            />
+            <div class="slider-ticks" aria-hidden="true">
+              <span>0.5</span>
+              <span>3.0</span>
+              <span>6.0</span>
+              <span>10.0</span>
+              <span>15.0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulation & Siren Check Strip -->
+        <div class="control-card compact-row">
+          <label class="toggle-wrap" for="simToggle">
+            <input id="simToggle" type="checkbox" class="retro-toggle-input" />
+            <span class="retro-toggle-track"><span class="retro-toggle-thumb"></span></span>
+            <span class="toggle-label">SIMULATE RIDE</span>
+          </label>
+
+          <div class="sim-tools">
+            <button id="simSpeedBtn" class="btn-mini" type="button" disabled>60X</button>
+            <button id="simJumpBtn" class="btn-mini" type="button" disabled>JUMP 5KM</button>
+            <button id="testAlarmBtn" class="btn-mini btn-mini-warn" type="button">TEST SIREN</button>
+          </div>
+        </div>
+
+        <!-- Primary Action Dock -->
+        <div class="action-dock">
+          <button id="awakeBtn" class="btn-awake hidden" type="button">
+            I'M AWAKE<br /><span class="btn-sub">STOP ALARM</span>
+          </button>
+
+          <button id="startStopBtn" class="btn-primary" type="button">
+            START WAKE GUARD
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: MAP -->
+      <section id="tab-map" class="tab-panel" aria-label="Route Map">
+        <div class="map-hud">
+          <div class="map-hud-item">
+            <span class="micro-label">ROAD</span>
+            <strong id="mapRoadDist">--.- KM</strong>
+          </div>
+          <div class="map-hud-item">
+            <span class="micro-label">SPEED</span>
+            <strong id="mapSpeedText">00 KM/H</strong>
+          </div>
+          <div class="map-hud-item">
+            <span class="micro-label">RADIUS</span>
+            <strong id="mapRadiusText">3.0 KM</strong>
+          </div>
+        </div>
+
+        <div id="dropPinBanner" class="map-pin-banner hidden">
+          TAP ANYWHERE ON MAP TO SET DROP POINT
+        </div>
+
+        <div id="mapContainer" class="map-container"></div>
+
+        <div class="map-live-strip" id="mapLiveStrip">
+          LIVE: WAITING FOR GPS...
+        </div>
+
+        <div class="map-controls">
+          <button id="dropPinBtn" class="btn-map" type="button">DROP PIN</button>
+          <button id="centerBusBtn" class="btn-map" type="button">ME</button>
+          <button id="fitRouteBtn" class="btn-map" type="button">ROUTE</button>
+          <button id="refreshRouteBtn" class="btn-map" type="button">SYNC</button>
+        </div>
+      </section>
+
+      <!-- TAB 3: STOPS (Search Anywhere + Presets + Custom) -->
+      <section id="tab-stops" class="tab-panel" aria-label="Search and Saved Stops">
+        <!-- Universal Location Search -->
+        <div class="control-card search-card">
+          <div class="search-head">
+            <span class="micro-label">SEARCH ANY PLACE / ROAD / TOWN</span>
+            <button id="stopsDropPinBtn" class="btn-mini btn-mini-amber" type="button">TAP ON MAP</button>
+          </div>
+          <form id="placeSearchForm" class="search-row">
+            <input
+              id="placeSearchInput"
+              class="retro-input"
+              type="search"
+              placeholder="e.g. Kandy, Nugegoda, Galle Fort..."
+              autocomplete="off"
+            />
+            <button id="placeSearchBtn" class="btn-mini btn-mini-amber" type="submit">FIND</button>
+          </form>
+          <div id="searchStatusText" class="micro-label search-status hidden">SEARCHING...</div>
+          <div id="searchResultsList" class="search-results hidden"></div>
+        </div>
+
+        <div class="stops-section-head">
+          <span class="micro-label">SAVED &amp; PRESET LOCATIONS</span>
+          <button id="toggleAddStopBtn" class="btn-mini" type="button">+ COORDS</button>
+        </div>
+
+        <!-- Sim Origin Picker -->
+        <div class="control-card compact-row">
+          <span class="micro-label">SIM START:</span>
+          <select id="simOriginSelect" class="retro-select" aria-label="Simulation start point">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+
+        <!-- Add Custom Coordinates Drawer -->
+        <form id="addStopForm" class="control-card hidden">
+          <div class="form-title">SAVE COORDINATES</div>
+          <div class="form-grid">
+            <label class="field-label">
+              PLACE NAME
+              <input id="customNameInput" class="retro-input" type="text" placeholder="e.g. Home / Office" maxlength="32" required />
+            </label>
+            <label class="field-label">
+              NOTE
+              <input id="customNoteInput" class="retro-input" type="text" placeholder="e.g. Main Gate / Junction" maxlength="40" />
+            </label>
+            <div class="coord-row">
+              <label class="field-label">
+                LATITUDE
+                <input id="customLatInput" class="retro-input" type="number" step="0.00001" placeholder="6.6828" required />
+              </label>
+              <label class="field-label">
+                LONGITUDE
+                <input id="customLngInput" class="retro-input" type="number" step="0.00001" placeholder="80.3992" required />
+              </label>
+            </div>
+            <div class="form-actions">
+              <button id="useGpsForStopBtn" class="btn-mini" type="button">USE MY GPS</button>
+              <button id="saveCustomStopBtn" class="btn-mini btn-mini-amber" type="submit">SAVE</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Preset & Saved Stops List -->
+        <div id="stopsList" class="stops-list">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Settings Overlay Menu -->
+    <div id="settingsModal" class="settings-overlay hidden" role="dialog" aria-modal="true" aria-label="Traxy Settings">
+      <div class="settings-card">
+        <div class="settings-head">
+          <span class="brand-title">TRAXY // SETTINGS</span>
+          <button id="closeSettingsBtn" class="btn-mini" type="button">CLOSE [X]</button>
+        </div>
+
+        <div class="settings-group">
+          <span class="micro-label">RIDE TYPE</span>
+          <div class="mode-grid" id="rideModeGrid">
+            <button type="button" class="choice-btn" data-ride="car">CAR / TAXI</button>
+            <button type="button" class="choice-btn" data-ride="bus">BUS / TRAIN</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <span class="micro-label">ALARM SOUND</span>
+          <div class="mode-grid" id="alarmSoundGrid">
+            <button type="button" class="choice-btn" data-sound="retro">RETRO LED</button>
+            <button type="button" class="choice-btn" data-sound="siren">HIGH SIREN</button>
+            <button type="button" class="choice-btn" data-sound="chime">SOFT CHIME</button>
+            <button type="button" class="choice-btn" data-sound="horn">PULSE HORN</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="control-card-head">
+            <span class="micro-label">ALARM VOLUME</span>
+            <span class="radius-readout"><span id="volumeValueText">85</span>%</span>
+          </div>
+          <input
+            id="volumeSlider"
+            class="retro-slider"
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+            value="85"
+            aria-label="Alarm volume percentage"
+          />
+          <div class="slider-ticks" aria-hidden="true">
+            <span>10%</span>
+            <span>35%</span>
+            <span>60%</span>
+            <span>85%</span>
+            <span>100%</span>
+          </div>
+        </div>
+
+        <div class="settings-group compact-row">
+          <label class="toggle-wrap" for="vibrateToggle">
+            <input id="vibrateToggle" type="checkbox" class="retro-toggle-input" checked />
+            <span class="retro-toggle-track"><span class="retro-toggle-thumb"></span></span>
+            <span class="toggle-label">VIBRATION</span>
+          </label>
+          <button id="previewSoundBtn" class="btn-mini btn-mini-amber" type="button">PREVIEW SOUND</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom 3-Tab Navigation -->
+    <nav class="tab-bar" role="tablist" aria-label="Primary Navigation">
+      <button class="tab-btn active" data-tab="trip" role="tab" aria-selected="true" type="button">
+        <span class="tab-icon">[1]</span>
+        <span class="tab-label">TRIP</span>
+      </button>
+      <button class="tab-btn" data-tab="map" role="tab" aria-selected="false" type="button">
+        <span class="tab-icon">[2]</span>
+        <span class="tab-label">MAP</span>
+      </button>
+      <button class="tab-btn" data-tab="stops" role="tab" aria-selected="false" type="button">
+        <span class="tab-icon">[3]</span>
+        <span class="tab-label">SEARCH</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <!-- App Modules -->
+  <script src="js/stops.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/alarm.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/simulator.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
